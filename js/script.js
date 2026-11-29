@@ -50,7 +50,8 @@ function thayAnhLoi(anh) {
 }
 
 function tenRapDayDu(rap) {
-    return rap.cum ? rap.cum + " - " + rap.ten : rap.ten;
+    const ten = rap.ten.replace("Thu Duc", "Thủ Đức").replace("Quan 1", "Quận 1");
+return rap.cum ? rap.cum + " - " + ten : ten;
 }
 
 function taoAnh(p, lop) {
