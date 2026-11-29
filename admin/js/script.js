@@ -88,7 +88,7 @@ async function apiFetch(url, options = {}) {
 
 async function syncAllData(manual = false) {
     try {
-        const [dashRes, moviesRes, showsRes, cinemaHallRes, bookingsRes] = await Promise.all([
+        const results = await Promise.allSettled([
             apiFetch('/api/admin/dashboard'),
             apiFetch('/api/admin/movies'),
             apiFetch('/api/admin/shows'),
@@ -96,12 +96,24 @@ async function syncAllData(manual = false) {
             apiFetch('/api/admin/bookings')
         ]);
 
-        state.stats = dashRes.data;
-        state.movies = moviesRes.data;
-        state.shows = showsRes.data;
-        state.cinemas = cinemaHallRes.data.cinemas;
-        state.halls = cinemaHallRes.data.halls;
-        state.bookings = bookingsRes.data;
+        const [dashRes, moviesRes, showsRes, cinemaHallRes, bookingsRes] = results;
+
+        if (dashRes.status === 'fulfilled') state.stats = dashRes.value.data;
+        else console.error('Lỗi API dashboard:', dashRes.reason);
+
+        if (moviesRes.status === 'fulfilled') state.movies = moviesRes.value.data;
+        else console.error('Lỗi API movies:', moviesRes.reason);
+
+        if (showsRes.status === 'fulfilled') state.shows = showsRes.value.data;
+        else console.error('Lỗi API shows:', showsRes.reason);
+
+        if (cinemaHallRes.status === 'fulfilled') {
+            state.cinemas = cinemaHallRes.value.data.cinemas;
+            state.halls = cinemaHallRes.value.data.halls;
+        } else console.error('Lỗi API cinemas-halls:', cinemaHallRes.reason);
+
+        if (bookingsRes.status === 'fulfilled') state.bookings = bookingsRes.value.data;
+        else console.error('Lỗi API bookings:', bookingsRes.reason);
 
         renderDashboard();
         renderMoviesTable();
@@ -115,7 +127,12 @@ async function syncAllData(manual = false) {
             await loadHallSeats();
         }
 
-        if (manual) showToast('Đã đồng bộ dữ liệu mới nhất từ MySQL!');
+        const firstError = results.find(r => r.status === 'rejected');
+        if (firstError) {
+            showToast('Có lỗi tải dữ liệu: ' + firstError.reason.message, 'error');
+        } else if (manual) {
+            showToast('Đã đồng bộ dữ liệu mới nhất từ MySQL!');
+        }
     } catch (error) {
         console.error('Lỗi đồng bộ:', error);
         if (manual) showToast(error.message, 'error');
